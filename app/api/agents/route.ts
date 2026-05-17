@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { agents } from "@/data/mock";
-import type { AgentsResponse } from "@/lib/types";
+import { buildAgents } from "@/lib/probes";
 
-// GET /api/agents — status of every AI OS agent.
-export function GET() {
-  const body: AgentsResponse = { agents };
-  return NextResponse.json(body);
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+// GET /api/agents — all 8 AI OS agents; live status where probeable.
+export async function GET() {
+  return NextResponse.json({ agents: await buildAgents() });
 }

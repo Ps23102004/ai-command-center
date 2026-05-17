@@ -1,57 +1,129 @@
-// Shared types for the AI Command Center demo.
-// Entity types + API payload wrappers + a unified status->tone map
-// so every status (agent, model, workflow, vault) colors consistently.
+// Shared types — AI Command Center v2 (interactive real-time dashboard).
+// Every probed status carries a `Probe` base so the UI can show LIVE vs MOCK
+// and when it was last checked, and degrade gracefully instead of throwing.
 
-// ---- Entity status unions -------------------------------------------------
+export type Source = "live" | "mock";
+
+/** Base shape shared by every probed status payload. */
+export type Probe = {
+  source: Source;
+  checkedAt: string; // ISO timestamp
+  error?: string; // present when a live probe degraded
+};
+
+// ---- status unions --------------------------------------------------------
 
 export type AgentStatus = "online" | "busy" | "degraded" | "offline";
-export type ModelState = "loaded" | "idle" | "warming" | "offline";
+export type ModelState = "loaded" | "available" | "offline";
 export type RunStatus = "running" | "success" | "failed" | "queued";
 export type StepStatus = "pending" | "running" | "success" | "failed";
 export type PipelineStatus = "running" | "blocked" | "queued" | "complete";
-export type GraphStatus = "indexed" | "syncing" | "stale";
 
-// ---- Entities -------------------------------------------------------------
+// ---- agents ---------------------------------------------------------------
 
-export type Agent = {
+export type Agent = Probe & {
   id: string;
   name: string;
   role: string;
   status: AgentStatus;
+  health: number; // 0-100
   latencyMs: number;
   tasksToday: number;
-  health: number; // 0-100
   description: string;
 };
+
+export type AgentsResponse = { agents: Agent[] };
+
+// ---- local models (Ollama) ------------------------------------------------
 
 export type LocalModel = {
   id: string;
   name: string;
   size: string;
   state: ModelState;
-  tokensPerSecond: number;
-  contextWindow: number;
+  loaded: boolean;
+  family?: string;
+  parameterSize?: string;
 };
 
-export type VaultStatus = {
-  notesCount: number;
-  lastSync: string; // ISO timestamp
-  indexedFolders: string[];
-  graphStatus: GraphStatus;
-  embeddingsCount: number;
+export type OllamaInfo = Probe & {
+  reachable: boolean;
+  endpoint: string;
+  installed: LocalModel[];
+  loadedCount: number;
 };
 
-export type WorkflowStep = {
-  name: string;
-  tool: string;
-  status: StepStatus;
+// ---- GitNexus -------------------------------------------------------------
+
+export type GitNexusInfo = Probe & {
+  indexed: boolean;
+  repoName?: string;
+  nodes?: number;
+  edges?: number;
+  clusters?: number;
+  flows?: number;
+  lastCommit?: string;
+  indexedAt?: string;
 };
+
+// ---- OpenClaw -------------------------------------------------------------
+
+export type OpenClawInfo = Probe & {
+  gatewayUp: boolean;
+  endpoint: string;
+  port: number;
+  // sub-states cannot be probed from here — mock, flagged in the UI.
+  imessage: "unknown" | "needs-full-disk-access" | "offline";
+  ownerAllowlist: "unknown" | "configured";
+};
+
+// ---- Obsidian -------------------------------------------------------------
+
+export type RecentNote = { name: string; rel: string; modified: string };
+
+export type ObsidianInfo = Probe & {
+  vaultPath: string;
+  exists: boolean;
+  noteCount: number;
+  recentNotes: RecentNote[];
+};
+
+// ---- system ---------------------------------------------------------------
+
+export type SystemStatus = Probe & {
+  hostUptime: string;
+  appUptime: string;
+  cpuLoad: number; // 0-1
+  cpuCount: number;
+  memUsedGb: number;
+  memTotalGb: number;
+  platform: string;
+  nodeVersion: string;
+  activeAgents: number;
+  totalAgents: number;
+};
+
+// ---- live event feed ------------------------------------------------------
+
+export type EventLevel = "info" | "ok" | "warn" | "error";
+
+export type DashEvent = {
+  id: string;
+  ts: string;
+  level: EventLevel;
+  source: string;
+  message: string;
+};
+
+// ---- mock workflow data ---------------------------------------------------
+
+export type WorkflowStep = { name: string; tool: string; status: StepStatus };
 
 export type WorkflowRun = {
   id: string;
   name: string;
   status: RunStatus;
-  startedAt: string; // ISO timestamp
+  startedAt: string;
   durationSec: number;
   steps: WorkflowStep[];
 };
@@ -60,60 +132,41 @@ export type Pipeline = {
   id: string;
   name: string;
   owner: string;
-  progress: number; // 0-100
+  progress: number;
   status: PipelineStatus;
   currentStep: string;
 };
 
-export type SystemStatus = {
-  uptime: string;
-  environment: "local-demo";
-  cpuLoad: number; // 0-1
-  memoryUsedGb: number;
-  memoryTotalGb: number;
-  activeAgents: number;
-  queuedTasks: number;
-};
+// ---- unified status tone --------------------------------------------------
 
-// ---- API payload wrappers -------------------------------------------------
-
-export type AgentsResponse = { agents: Agent[] };
-export type ModelsResponse = { models: LocalModel[] };
-export type VaultResponse = { vault: VaultStatus };
-export type WorkflowsResponse = {
-  recentRuns: WorkflowRun[];
-  activePipelines: Pipeline[];
-};
-export type SystemResponse = { system: SystemStatus };
-
-// ---- Unified status tone --------------------------------------------------
-
-// Every visual status collapses to one of five tones for consistent coloring.
 export type StatusTone = "good" | "active" | "warn" | "bad" | "idle";
 
 const TONE_MAP: Record<string, StatusTone> = {
-  // good (green)
   online: "good",
   loaded: "good",
   success: "good",
   complete: "good",
   indexed: "good",
-  // active (cyan)
+  ok: "good",
+  up: "good",
   busy: "active",
   running: "active",
   syncing: "active",
   warming: "active",
-  // warn (amber)
+  info: "active",
   degraded: "warn",
   queued: "warn",
   pending: "warn",
   blocked: "warn",
   stale: "warn",
-  // bad (red)
+  available: "warn",
+  warn: "warn",
   failed: "bad",
-  // idle (grey)
+  error: "bad",
+  "needs-full-disk-access": "warn",
   offline: "idle",
   idle: "idle",
+  unknown: "idle",
 };
 
 export function toneForStatus(status: string): StatusTone {

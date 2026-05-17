@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
-import { models } from "@/data/mock";
-import type { ModelsResponse } from "@/lib/types";
+import { probeOllama } from "@/lib/probes";
 
-// GET /api/models — local LLM (Ollama) runtime status.
-export function GET() {
-  const body: ModelsResponse = { models };
-  return NextResponse.json(body);
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+// GET /api/models — live Ollama runtime: installed + loaded models.
+export async function GET() {
+  return NextResponse.json(await probeOllama());
 }

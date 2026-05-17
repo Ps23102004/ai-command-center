@@ -1,83 +1,96 @@
 # AI Command Center
 
-A small but polished **full-stack demo dashboard** — a futuristic, dark-mode
-"AI Operating System" command-center. It visualizes the status of an AI dev
-stack: planning/review agents, local models, the memory vault, and workflow
-pipelines.
+An **interactive, real-time control dashboard** for an AI dev stack — a dark
+futuristic "AI Operating System" command surface. Clickable agent cards open
+detail drawers; system metrics and an event feed stream live over SSE; a local
+LLM console runs prompts against Ollama.
 
-> **Demo / test project.** All data is mock JSON. No database, no live
-> services, no API keys, no paid APIs. Built to be run locally.
+> **Demo / test project.** No database, no secrets, no paid APIs. Some data is
+> probed **live** from local services; the rest is clearly tagged **MOCK**.
 
 ![AI Command Center dashboard](docs/screenshot.png)
 
 ## Stack
 
-| Layer    | Tech                                            |
-| -------- | ----------------------------------------------- |
-| Frontend | Next.js 15 (App Router), React 19, TypeScript   |
-| Backend  | Next.js route handlers (`app/api/*`)            |
-| Styling  | Plain CSS + CSS variables (no UI framework)     |
-| Data     | Static typed mock JSON (`data/mock.ts`)         |
+| Layer     | Tech                                                      |
+| --------- | --------------------------------------------------------- |
+| Frontend  | Next.js 15 (App Router), React 19, TypeScript             |
+| Backend   | Next.js route handlers (`app/api/*`)                      |
+| Real-time | Server-Sent Events (`/api/events`) + `EventSource`        |
+| Styling   | Plain CSS + CSS variables (no UI framework)               |
+| Data      | Live probes (Node `os`/`fs`/`fetch`) + tagged mock JSON   |
 
-One install, one command to run. No DB.
+No new dependencies beyond the Next.js baseline. One `npm install`, one command to run.
 
 ## Run it
 
 ```bash
 cd "ai-command-center"
 npm install
-npm run dev
+npm run dev        # http://localhost:3000
 ```
 
-Open <http://localhost:3000>.
+Other scripts: `npm run build` · `npm run start` · `npm run lint`.
 
-Other scripts:
+Optional env overrides (all have sane defaults):
 
 ```bash
-npm run build   # production build + type-check + lint
-npm run start   # serve the production build
-npm run lint    # ESLint only
+OLLAMA_HOST=http://127.0.0.1:11434     # local LLM runtime
+OPENCLAW_PORT=18789                    # OpenClaw gateway port
+OBSIDIAN_VAULT_PATH=~/AI-Brain/Obsidian-Vault   # vault to scan
 ```
 
-## Backend API
+## Live vs mock data
 
-The dashboard imports mock data directly, but the same data is exposed as a
-JSON API (open these in the browser or `curl` them):
+| Probed **LIVE**                                  | **MOCK** (no live source)        |
+| ------------------------------------------------ | -------------------------------- |
+| System metrics — Node `os`                       | Claude workflow state            |
+| Ollama models — `:11434/api/tags` + `/api/ps`    | RuFlo, Octogent agents           |
+| GitNexus index — `.gitnexus/meta.json`           | Workflow runs + pipelines        |
+| Obsidian vault — bounded filesystem scan         | OpenClaw iMessage / allowlist    |
+| OpenClaw gateway — loopback reachability check   |                                  |
+| Codex CLI — `codex --version`                    |                                  |
 
-| Route            | Returns                                          |
-| ---------------- | ------------------------------------------------ |
-| `/api/agents`    | AI OS agent status cards                         |
-| `/api/models`    | Local LLM (Ollama) runtime status                |
-| `/api/vault`     | Obsidian vault / memory index status             |
-| `/api/workflows` | Recent GitNexus/Helix runs + active pipelines    |
-| `/api/system`    | Top-level command-center summary metrics         |
+Every status is tagged `LIVE` or `MOCK` in the UI.
 
-## What's on the dashboard
+## API
 
-- **Summary metrics** — active agents, queued tasks, CPU, memory
-- **AI OS Agents** — Codex, Claude, GitNexus, OpenClaw, RuFlo, Octogent,
-  Ollama, Obsidian (status, health, latency, tasks)
-- **Local Models** — Ollama model table (size, state, tok/s, context)
-- **Obsidian Vault** — notes, embeddings, indexed folders, sync state
-- **GitNexus / Helix Workflows** — recent runs with step timelines
-- **Active Pipelines** — running orchestration pipelines with progress
+| Route                            | Method | Purpose                              |
+| -------------------------------- | ------ | ------------------------------------ |
+| `/api/status`                    | GET    | Live host/system metrics             |
+| `/api/agents`                    | GET    | All 8 agents (live where probeable)  |
+| `/api/models`                    | GET    | Ollama installed + loaded models     |
+| `/api/gitnexus`                  | GET    | GitNexus index status                |
+| `/api/openclaw`                  | GET    | Gateway reachability                 |
+| `/api/obsidian`                  | GET    | Vault note count + recent notes      |
+| `/api/workflows`                 | GET    | Workflow runs + pipelines (mock)     |
+| `/api/events`                    | GET    | SSE — live metric ticks + log feed   |
+| `/api/actions/run-safe-command`  | POST   | Run ONE allowlisted read-only command|
+| `/api/chat/command`              | POST   | Ask box — text-in/out to Ollama      |
+
+## Safety
+
+- `run-safe-command` executes only entries from a **fixed allowlist** of
+  read-only commands (`lib/safe-commands.ts`) — `execFile`, no shell, scrubbed
+  env, timeout, capped output. The client cannot supply a binary or arguments.
+- `chat/command` is strictly text-in / text-out to the local Ollama runtime —
+  it **never** executes a command, regardless of prompt or model output.
+- Command actions are confirmation-gated; non-allowlisted "actions" are
+  copy-to-clipboard only. Opened URLs are restricted to loopback / `obsidian://`.
+- No secrets, tokens, or env values are returned or rendered.
 
 ## Project layout
 
 ```
-ai-command-center/
-  app/
-    api/{agents,models,vault,workflows,system}/route.ts   backend API
-    globals.css      dark futuristic theme (CSS variables)
-    layout.tsx
-    page.tsx         dashboard composition
-  components/        UI components (1 client: LiveClock)
-  data/mock.ts       single source of truth for demo data
-  lib/types.ts       shared types + status->tone map
-  lib/formatters.ts  duration / relative-time / percent helpers
+app/api/*         10 route handlers (live probes, SSE, POST actions)
+components/        client components — Dashboard, AgentDrawer, LocalLLMConsole…
+lib/probes.ts      server-side live probes
+lib/safe-commands.ts   allowlisted read-only command map
+lib/agents-meta.ts middle-of-card content + model routing
+data/mock.ts       mock-only data (workflows, Claude state)
 ```
 
 ## How it was built
 
 Planned and reviewed with **Codex** (planner/reviewer), implemented by
-**Claude** (executor) — the AI OS workflow this dashboard itself depicts.
+**Claude** (executor) — the AI OS workflow this dashboard depicts.

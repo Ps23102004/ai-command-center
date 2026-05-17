@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { activePipelines, recentRuns } from "@/data/mock";
-import type { WorkflowsResponse } from "@/lib/types";
 
-// GET /api/workflows — recent GitNexus/Helix runs + active pipelines.
+export const dynamic = "force-static";
+
+// GET /api/workflows — recent runs + active pipelines. Mock (no live backend).
 export function GET() {
-  const body: WorkflowsResponse = { recentRuns, activePipelines };
-  return NextResponse.json(body);
+  return NextResponse.json({ recentRuns, activePipelines, source: "mock" });
 }
