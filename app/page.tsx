@@ -1,7 +1,8 @@
-import { Dashboard } from "@/components/Dashboard";
+import { Cockpit } from "@/components/Cockpit";
 
-// Thin server shell. All data is fetched client-side by <Dashboard> with
-// loading states, so first paint is never blocked on a live probe.
+// `/` is the KRONOS Neural Cockpit. All data is fetched client-side by
+// <Cockpit> with loading states, so first paint is never blocked on a probe.
+// The original dashboard now lives at /system.
 export default function Page() {
-  return <Dashboard />;
+  return <Cockpit />;
 }
