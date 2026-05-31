@@ -172,3 +172,24 @@ const TONE_MAP: Record<string, StatusTone> = {
 export function toneForStatus(status: string): StatusTone {
   return TONE_MAP[status.toLowerCase()] ?? "idle";
 }
+
+// ---- staging queue (real, non-executing) ----------------------------------
+// Instructions are STAGED to an append-only log and gated by a human. KRONOS
+// never executes them — every item carries an honest handoff label and the
+// API derives `sensitive` server-side (the client value is ignored).
+
+export type StagedStatus = "staged" | "approved" | "rejected";
+
+export type StagedItem = {
+  id: string;
+  verb: string; // hierarchical: <role>.<child>.<verb>
+  role: string;
+  child: string;
+  title: string;
+  handoff: string; // honest "staged only" label — what would happen, by whom
+  sensitive: boolean; // server-derived from the registry
+  status: StagedStatus;
+  createdAt: string; // ISO
+};
+
+export type QueueResponse = Probe & { items: StagedItem[] };
