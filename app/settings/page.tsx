@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { ObsidianInfo, OllamaInfo, OpenClawInfo } from "@/lib/types";
+import { CapabilityRegistryPanel } from "@/components/CapabilityRegistryPanel";
 
 // /settings — read-only configuration surface. Shows the endpoints PulseOS is
 // ACTUALLY using (resolved server-side and returned by the probes) plus the
@@ -44,6 +45,9 @@ export default function SettingsPage() {
         <p>Read-only. These are the endpoints PulseOS resolved at runtime (overridable via <code>OLLAMA_HOST</code>, <code>OPENCLAW_PORT</code>, <code>OBSIDIAN_VAULT_PATH</code>). No secrets are shown or stored.</p>
       </div>
       {err && <div className="error-banner">⚠ {err}</div>}
+
+      {/* Capability registry — availability / version / capabilities / last-check. */}
+      <CapabilityRegistryPanel />
 
       <section className="card panel" aria-label="Resolved endpoints">
         <div className="panel-head"><span className="panel-title">Resolved endpoints</span></div>

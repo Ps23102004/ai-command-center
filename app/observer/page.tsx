@@ -21,7 +21,9 @@ export default function ObserverPage() {
     es.addEventListener("log", (e) => {
       try {
         const evt = JSON.parse((e as MessageEvent).data) as DashEvent;
-        setEvents((prev) => [evt, ...prev].slice(0, MAX_EVENTS));
+        // Dedupe by id: the SSE stream replays recent events on every (re)connect,
+        // so without this the feed would accumulate duplicate task rows.
+        setEvents((prev) => (prev.some((p) => p.id === evt.id) ? prev : [evt, ...prev].slice(0, MAX_EVENTS)));
       } catch {}
     });
     es.onopen = () => setConnected(true);

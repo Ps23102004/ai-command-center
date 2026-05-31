@@ -1,13 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { type Lobe } from "@/lib/lobes";
+import { activityForNode, routeForNode, summarizeTasks, tasksForNode } from "@/lib/tasks";
 import { ActionButton } from "./ActionButton";
+import { TaskList } from "./TaskList";
+import { StageInstruction } from "./StageInstruction";
 
 // Slide-in inspector for a single brain lobe. Reuses the existing .drawer CSS.
+// Now a complete node view: name + role, live status, task list with progress,
+// recent activity, connected models/tools, a link to the related route, and a
+// stage-instruction box that goes through the SAFE queue API (never executes).
+//
 // Truthfulness rules:
 //   - a child model shows "detected" only if it is actually installed in Ollama;
 //   - simulated lobes are clearly labelled and offer no execute control;
+//   - tasks/activity are demo data tagged mock/simulated (no live runner yet);
 //   - the only runnable action is the read-only allowlisted `ollama list`.
 
 const REALITY_COPY: Record<Lobe["reality"], { label: string; tone: string }> = {
@@ -15,6 +24,15 @@ const REALITY_COPY: Record<Lobe["reality"], { label: string; tone: string }> = {
   simulated: { label: "SIMULATED — built but dormant, no execution bridge", tone: "var(--amber)" },
   gate: { label: "GATE — human checkpoint, nothing auto-runs", tone: "var(--lobe-gate)" },
 };
+
+// Honest one-word status per the spec: active / idle / simulated / not connected.
+function statusWord(lobe: Lobe, live: boolean): { word: string; tone: string } {
+  if (lobe.reality === "simulated") return { word: "simulated", tone: "var(--amber)" };
+  if (lobe.reality === "gate") return { word: "idle · human gate", tone: "var(--lobe-gate)" };
+  return live
+    ? { word: "active", tone: "var(--green)" }
+    : { word: "not connected", tone: "var(--idle)" };
+}
 
 export function LobeInspector({
   lobe,
@@ -74,18 +92,33 @@ export function LobeInspector({
   }
 
   const reality = REALITY_COPY[lobe.reality];
+  const status = statusWord(lobe, live);
   const hasModels = lobe.children.some((c) => c.kind === "model");
+  const tasks = tasksForNode(lobe.id);
+  const summary = summarizeTasks(tasks);
+  const activity = activityForNode(lobe.id);
+  const route = routeForNode(lobe.id);
+  const connected = lobe.children.map((c) => c.label);
 
   return (
-    <>
-      <div className="drawer-backdrop" onClick={onClose} aria-hidden />
-      <aside className="drawer" role="dialog" aria-label={`${lobe.name} lobe inspector`}>
+    <div className="drawer-backdrop" onClick={onClose} role="presentation">
+      <aside
+        className="drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${lobe.name} lobe inspector`}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="drawer-head">
           <div className="drawer-title-row">
             <div>
               <div className="drawer-title" style={{ color: `var(${lobe.token})` }}>{lobe.name}</div>
-              <div className="drawer-role">{lobe.region}</div>
+              <div className="drawer-role">{lobe.region} · {lobe.id}</div>
             </div>
+            <span className="status-pill" style={{ color: status.tone, borderColor: status.tone }}>
+              <span className="badge-dot" style={{ background: status.tone }} />
+              {status.word}
+            </span>
             <button type="button" className="drawer-close" onClick={onClose} aria-label="Close">✕</button>
           </div>
         </div>
@@ -100,8 +133,42 @@ export function LobeInspector({
             </div>
           </div>
 
+          {/* Route link — every node leads somewhere useful */}
           <div className="drawer-section">
-            <h3 className="drawer-h3">Children · models &amp; tools</h3>
+            <Link href={route.href} className="btn btn-primary btn-sm route-link" onClick={onClose}>
+              {route.label} →
+            </Link>
+          </div>
+
+          {/* Tasks + progress */}
+          <div className="drawer-section">
+            <h3 className="drawer-h3">
+              Tasks <span className="mini-mock">{summary.anySimulated ? "demo · sim" : "demo · mock"}</span>
+            </h3>
+            <p className="action-hint dim" style={{ marginTop: 0 }}>
+              {summary.running} running · {summary.queued} queued · {summary.blocked} blocked · {summary.done} done — no live task runner yet, so these are illustrative.
+            </p>
+            <TaskList tasks={tasks} emptyNote="No tasks routed to this lobe." />
+          </div>
+
+          {/* Recent activity */}
+          {activity.length > 0 && (
+            <div className="drawer-section">
+              <h3 className="drawer-h3">Recent activity</h3>
+              <ul className="event-list compact">
+                {activity.map((a, i) => (
+                  <li key={i} className="event-row">
+                    <time className="event-time mono">{a.at}</time>
+                    <span className="event-msg">{a.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Connected models & tools */}
+          <div className="drawer-section">
+            <h3 className="drawer-h3">Connected · models &amp; tools</h3>
             <ul className="cmd-list">
               {lobe.children.map((c) => {
                 const detected = c.kind === "model" ? isDetected(c.match) : null;
@@ -126,9 +193,15 @@ export function LobeInspector({
             </ul>
             {lobe.reality === "simulated" && (
               <p className="drawer-warn">
-                ⚠ This lobe is simulated — the models above may be installed, but KRONOS has no execution bridge to run them autonomously. Use the queue to stage work for manual handling.
+                ⚠ This lobe is simulated — the models above may be installed, but KRONOS has no execution bridge to run them autonomously. Use the box below to stage work for manual handling.
               </p>
             )}
+          </div>
+
+          {/* Stage instruction — goes through the safe queue, never executes */}
+          <div className="drawer-section">
+            <h3 className="drawer-h3">Stage an instruction</h3>
+            <StageInstruction node={lobe.id} childOptions={connected} />
           </div>
 
           {hasModels && (
@@ -163,6 +236,6 @@ export function LobeInspector({
           </div>
         </div>
       </aside>
-    </>
+    </div>
   );
 }

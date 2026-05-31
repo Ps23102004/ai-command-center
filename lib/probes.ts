@@ -271,6 +271,26 @@ export async function probeCodex(): Promise<{
   }
 }
 
+// Probe the Claude CLI the same way. NB: when Claude Code is the host agent it
+// is not locally version-probeable, so absence here means "unknown", not
+// "offline" — the registry decides that distinction.
+export async function probeClaude(): Promise<{
+  available: boolean;
+  version?: string;
+}> {
+  try {
+    const { stdout } = await execFileAsync("claude", ["--version"], {
+      timeout: 3000,
+      maxBuffer: 64 * 1024,
+    });
+    // `claude --version` prints e.g. "1.2.3 (Claude Code)"; keep the leading token.
+    const v = stdout.trim().split(/\s+/)[0] || "detected";
+    return { available: true, version: v };
+  } catch {
+    return { available: false };
+  }
+}
+
 // ---- agent roster: combine live probes + mock entries ---------------------
 
 export async function buildAgents(): Promise<Agent[]> {

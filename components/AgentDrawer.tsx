@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type {
   Agent,
   DashEvent,
@@ -11,10 +12,13 @@ import type {
 } from "@/lib/types";
 import { AGENT_META, type AgentAction } from "@/lib/agents-meta";
 import { claudeWorkflow } from "@/data/mock";
+import { activityForNode, routeForNode, summarizeTasks, tasksForNode } from "@/lib/tasks";
 import { relativeTime } from "@/lib/formatters";
 import { StatusBadge } from "./StatusBadge";
 import { SourceBadge } from "./SourceBadge";
 import { ActionButton } from "./ActionButton";
+import { TaskList } from "./TaskList";
+import { StageInstruction } from "./StageInstruction";
 
 export type DrawerData = {
   ollama: OllamaInfo | null;
@@ -40,6 +44,11 @@ export function AgentDrawer({
   onClose: () => void;
 }) {
   const meta = AGENT_META[agent.id];
+  const tasks = tasksForNode(agent.id);
+  const summary = summarizeTasks(tasks);
+  const drawerActivity = activityForNode(agent.id);
+  const route = routeForNode(agent.id);
+  const stageChildren = meta && meta.connectedServices.length > 0 ? meta.connectedServices : [agent.name];
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [result, setResult] = useState<ActionResult | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -184,6 +193,30 @@ export function AgentDrawer({
         <div className="drawer-body">
           <p className="drawer-tagline">{meta?.tagline ?? agent.description}</p>
 
+          {/* Related route — every agent leads somewhere useful */}
+          <section className="drawer-section">
+            <Link href={route.href} className="btn btn-primary btn-sm route-link" onClick={onClose}>
+              {route.label} →
+            </Link>
+          </section>
+
+          {/* Current tasks + progress */}
+          <section className="drawer-section">
+            <h3 className="drawer-h3">
+              Tasks <span className="mini-mock">{summary.anySimulated ? "demo · sim" : "demo · mock"}</span>
+            </h3>
+            <p className="action-hint dim" style={{ marginTop: 0 }}>
+              {summary.running} running · {summary.queued} queued · {summary.blocked} blocked · {summary.done} done — no live task runner yet, so these are illustrative.
+            </p>
+            <TaskList tasks={tasks} emptyNote="No tasks routed to this agent." />
+          </section>
+
+          {/* Stage an instruction — safe queue, never executes */}
+          <section className="drawer-section">
+            <h3 className="drawer-h3">Stage an instruction</h3>
+            <StageInstruction node={agent.id} childOptions={stageChildren} />
+          </section>
+
           {/* Diagnostics */}
           <section className="drawer-section">
             <h3 className="drawer-h3">Full status</h3>
@@ -235,22 +268,35 @@ export function AgentDrawer({
           {/* Agent-specific live detail */}
           <LiveDetail agent={agent} data={data} />
 
-          {/* Event log */}
+          {/* Event log — live SSE events for this agent, falling back to the
+              node's recent-activity log (demo) when no live events exist. */}
           <section className="drawer-section">
-            <h3 className="drawer-h3">Recent events</h3>
-            {agentEvents.length === 0 ? (
-              <p className="empty-note">No recent events for this agent.</p>
-            ) : (
+            <h3 className="drawer-h3">
+              Recent activity
+              {agentEvents.length === 0 && drawerActivity.length > 0 && (
+                <span className="mini-mock">demo</span>
+              )}
+            </h3>
+            {agentEvents.length > 0 ? (
               <ul className="event-list compact">
                 {agentEvents.map((e) => (
                   <li key={e.id} className="event-row">
-                    <time className="event-time mono">
-                      {relativeTime(e.ts)}
-                    </time>
+                    <time className="event-time mono">{relativeTime(e.ts)}</time>
                     <span className="event-msg">{e.message}</span>
                   </li>
                 ))}
               </ul>
+            ) : drawerActivity.length > 0 ? (
+              <ul className="event-list compact">
+                {drawerActivity.map((a, i) => (
+                  <li key={i} className="event-row">
+                    <time className="event-time mono">{a.at}</time>
+                    <span className="event-msg">{a.text}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty-note">No recent activity for this agent.</p>
             )}
           </section>
 

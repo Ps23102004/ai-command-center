@@ -1,9 +1,32 @@
 import { probeSystem } from "@/lib/probes";
 import { formatMemory, formatPercent } from "@/lib/formatters";
+import { recentEvents, subscribe } from "@/lib/execution/events-bus";
 import type { DashEvent, EventLevel, SystemStatus } from "@/lib/types";
+import type { ExecutionEvent } from "@/lib/execution/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+// Map a real lifecycle event onto a DashEvent so the existing Observer feed
+// renders it with no UI change.
+const TASK_LEVEL: Record<string, EventLevel> = {
+  "task.created": "info",
+  "task.approved": "ok",
+  "task.started": "info",
+  "task.completed": "ok",
+  "task.failed": "error",
+  "task.cancelled": "warn",
+};
+function taskToLog(evt: ExecutionEvent): DashEvent {
+  const verb = evt.type.replace("task.", "");
+  return {
+    id: evt.id,
+    ts: evt.ts,
+    level: TASK_LEVEL[evt.type] ?? "info",
+    source: "task",
+    message: `${verb} — “${evt.title}” · ${evt.agent} · owner: ${evt.owner}${evt.detail ? ` · ${evt.detail}` : ""}`,
+  };
+}
 
 // GET /api/events — Server-Sent Events stream.
 // Emits a `tick` (real system metrics) + a `log` event every 3s. Probes here
@@ -41,6 +64,7 @@ function makeEvent(seq: number, sys: SystemStatus): DashEvent {
 export function GET(req: Request) {
   const encoder = new TextEncoder();
   let timer: ReturnType<typeof setInterval> | null = null;
+  let unsubscribe: (() => void) | null = null;
   let seq = 0;
 
   const stream = new ReadableStream({
@@ -59,6 +83,10 @@ export function GET(req: Request) {
           clearInterval(timer);
           timer = null;
         }
+        if (unsubscribe) {
+          unsubscribe();
+          unsubscribe = null;
+        }
         try {
           controller.close();
         } catch {
@@ -74,12 +102,31 @@ export function GET(req: Request) {
       send("hello", { ts: new Date().toISOString() });
       tick();
       timer = setInterval(tick, 3000);
+
+      // Replay recent real lifecycle events, then stream live ones. Each is
+      // emitted as a structured `task` event AND a `log` DashEvent so existing
+      // feed consumers show them unchanged.
+      recentEvents(20).then((events) => {
+        for (const evt of events) {
+          send("task", evt);
+          send("log", taskToLog(evt));
+        }
+      });
+      unsubscribe = subscribe((evt) => {
+        send("task", evt);
+        send("log", taskToLog(evt));
+      });
+
       req.signal.addEventListener("abort", stop);
     },
     cancel() {
       if (timer) {
         clearInterval(timer);
         timer = null;
+      }
+      if (unsubscribe) {
+        unsubscribe();
+        unsubscribe = null;
       }
     },
   });

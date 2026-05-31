@@ -18,7 +18,7 @@ export function GitNexusWorkflowPanel({ runs }: { runs: WorkflowRun[] }) {
               <span className="run-name">{run.name}</span>
               <StatusBadge status={run.status} />
             </div>
-            <div className="run-meta mono dim">
+            <div className="run-meta mono dim" suppressHydrationWarning>
               started {relativeTime(run.startedAt)}
               {run.durationSec > 0 ? ` · ${formatDuration(run.durationSec)}` : ""}
             </div>

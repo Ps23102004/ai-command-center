@@ -1269,6 +1269,57 @@ select:disabled,
   overflow: auto;
 }
 
+/* ---- shared task layer (lib/tasks.ts surfaces) ------------------------- */
+
+.task-list { display: flex; flex-direction: column; gap: 12px; }
+.task-row { border: 1px solid var(--border-soft); border-radius: var(--radius-sm); padding: 10px 12px; background: var(--surface-2); }
+.task-top { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.task-title { font-size: 13px; font-weight: 600; color: var(--text); text-decoration: none; }
+a.task-title:hover { color: var(--cyan); text-decoration: underline; }
+.task-desc { font-size: 11.5px; margin: 4px 0 8px; line-height: 1.45; }
+.task-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 10.5px; margin-top: 6px; }
+.task-assigned { color: var(--text-2); }
+
+/* task-state pill — shares the queue-status shape */
+.task-state { font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+.qs-running { color: var(--cyan); background: color-mix(in srgb, var(--cyan) 16%, transparent); }
+.qs-queued  { color: var(--amber); background: rgba(245, 158, 11, 0.14); }
+.qs-blocked { color: var(--red); background: rgba(251, 113, 133, 0.14); }
+.qs-done    { color: var(--green); background: rgba(52, 211, 153, 0.14); }
+
+/* inspector header status pill */
+.status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; border: 1px solid currentColor; }
+.route-link { text-decoration: none; }
+.node-links { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+/* stage-instruction box (drawer/inspector) */
+.stage-box { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: var(--radius-sm); padding: 10px; margin-top: 0; }
+
+/* agent-card task summary */
+.agent-tasks { margin-top: 4px; display: flex; flex-direction: column; gap: 6px; }
+.agent-toptask { display: flex; flex-direction: column; gap: 4px; }
+.task-title-sm { font-size: 11.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 68%; text-align: left; }
+.task-assigned-sm { font-size: 10px; text-align: left; }
+
+/* approval-gate banner (/runs) */
+.gate-banner { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-radius: var(--radius-sm); border: 1px solid rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.08); font-size: 13px; line-height: 1.5; margin-bottom: var(--gap); }
+.gate-banner-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; background: var(--amber); box-shadow: 0 0 10px var(--amber); flex: none; }
+
+/* cross-node task timeline (/runs) */
+.timeline { display: flex; flex-direction: column; gap: 14px; }
+.timeline-row { border-left: 2px solid var(--border); padding: 2px 0 2px 14px; }
+.timeline-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.timeline-node { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--magenta); text-decoration: none; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--magenta) 14%, transparent); }
+.timeline-node:hover { text-decoration: underline; }
+.timeline-title { flex: 1; min-width: 120px; font-size: 13px; font-weight: 600; color: var(--text); text-decoration: none; }
+.timeline-title:hover { color: var(--cyan); }
+
+/* pipeline nodes: real links/buttons vs decorative entry node */
+a.pipe-node, button.pipe-node { display: block; width: 100%; color: var(--text); text-decoration: none; font: inherit; cursor: pointer; transition: border-color 0.15s ease, transform 0.15s ease; }
+.pipe-node.is-link { cursor: pointer; }
+a.pipe-node.is-link:hover, button.pipe-node.is-link:hover { border-color: var(--cyan); transform: translateY(-1px); }
+.pipe-node.is-static { opacity: 0.66; }
+
 /* ---- responsive cockpit ------------------------------------------------- */
 
 @media (max-width: 1080px) {
@@ -1279,3 +1330,46 @@ select:disabled,
   .nav-rail { width: 56px; }
   .health-grid { grid-template-columns: 1fr; }
 }
+
+/* ===== Execution Layer Phase 1 ===== */
+
+/* Execution status chips (extend the existing qs-* family). */
+.qs-completed { color: var(--green); background: rgba(52, 211, 153, 0.14); }
+.qs-failed    { color: var(--red); background: rgba(251, 113, 133, 0.14); }
+.qs-cancelled { color: var(--idle); background: rgba(148, 163, 184, 0.14); }
+
+/* Live executions list on /runs */
+.exec-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.exec-row { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: color-mix(in srgb, var(--surface) 60%, transparent); }
+.exec-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.exec-verb { font-size: 11px; color: var(--text-dim); }
+.exec-title { font-weight: 600; margin-top: 4px; }
+.exec-foot { display: flex; flex-wrap: wrap; gap: 8px; font-size: 10.5px; margin-top: 6px; align-items: center; }
+
+/* Task ownership graph */
+.own-graph { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 10.5px; }
+.own-step { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); }
+.own-step strong { color: var(--text); }
+.own-now { border-color: color-mix(in srgb, var(--cyan) 50%, var(--border)); }
+.own-arrow { color: var(--text-dim); }
+
+.link-btn { background: none; border: none; color: var(--cyan); cursor: pointer; font: inherit; font-size: 10.5px; padding: 0; text-decoration: underline; }
+
+.exec-logs { list-style: none; margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: rgba(0,0,0,0.25); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; max-height: 180px; overflow: auto; }
+.exec-log.lvl-error { color: var(--red); }
+.exec-log.lvl-warn { color: var(--amber); }
+.exec-log.lvl-ok { color: var(--green); }
+
+/* Capability registry panel (/system, /settings) */
+.cap-group { margin-top: 12px; }
+.cap-group-title { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+.cap-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cap-row { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.cap-main { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cap-name { font-weight: 600; }
+.cap-version { font-size: 10.5px; }
+.cap-status { color: var(--tone); background: color-mix(in srgb, var(--tone) 15%, transparent); }
+.cap-caps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.cap-pill { font-size: 10px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-dim); }
+.cap-detail { font-size: 11px; margin-top: 6px; }
+.cap-foot { font-size: 10px; margin-top: 4px; }

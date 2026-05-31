@@ -14,6 +14,24 @@ export default function AgentsPage() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
+  // Deep-link: `/agents#coder` opens that agent's drawer. Lets the cockpit and
+  // other routes hand off to a specific agent with shareable URL state.
+  useEffect(() => {
+    const applyHash = () => setSelectedId(window.location.hash.replace(/^#/, "") || null);
+    applyHash();
+    window.addEventListener("hashchange", applyHash);
+    return () => window.removeEventListener("hashchange", applyHash);
+  }, []);
+
+  const open = (id: string) => {
+    setSelectedId(id);
+    window.history.replaceState(null, "", `#${id}`);
+  };
+  const close = () => {
+    setSelectedId(null);
+    window.history.replaceState(null, "", window.location.pathname);
+  };
+
   useEffect(() => {
     Promise.all([
       fetch("/api/agents").then((r) => r.json()),
@@ -42,10 +60,10 @@ export default function AgentsPage() {
       <div className="agent-grid">
         {loading
           ? Array.from({ length: 8 }).map((_, i) => <div key={i} className="card agent-card skeleton" aria-hidden />)
-          : agents.map((a) => <AgentCard key={a.id} agent={a} onOpen={() => setSelectedId(a.id)} />)}
+          : agents.map((a) => <AgentCard key={a.id} agent={a} onOpen={() => open(a.id)} />)}
       </div>
       {selected && (
-        <AgentDrawer agent={selected} data={data} events={[]} onClose={() => setSelectedId(null)} />
+        <AgentDrawer agent={selected} data={data} events={[]} onClose={close} />
       )}
     </div>
   );

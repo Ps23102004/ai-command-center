@@ -94,7 +94,8 @@ export function Dashboard() {
     es.addEventListener("log", (e) => {
       try {
         const evt = JSON.parse((e as MessageEvent).data) as DashEvent;
-        setEvents((prev) => [evt, ...prev].slice(0, MAX_EVENTS));
+        // Dedupe by id — the stream replays recent events on each (re)connect.
+        setEvents((prev) => (prev.some((p) => p.id === evt.id) ? prev : [evt, ...prev].slice(0, MAX_EVENTS)));
       } catch {
         /* ignore malformed frame */
       }

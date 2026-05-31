@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { appendItem, readQueue, setStatus, sweepForbidden } from "@/lib/queue";
+import { createFromApproval } from "@/lib/execution/engine";
 import type { StagedStatus } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -77,5 +78,19 @@ export async function PATCH(req: Request) {
     );
   }
   const result = await setStatus(id, status);
-  return NextResponse.json(result, { status: result.ok ? 200 : 400 });
+  if (!result.ok) {
+    return NextResponse.json(result, { status: 400 });
+  }
+  // Approving a staged item hands it to the execution engine as a queued
+  // execution. This is the ONLY path that creates an execution, so the approval
+  // gate stays mandatory. Rejection never creates one.
+  let execution = null;
+  if (status === "approved") {
+    const item = (await readQueue()).find((i) => i.id === id);
+    if (item) {
+      const created = await createFromApproval(item);
+      if (created.ok) execution = created.value;
+    }
+  }
+  return NextResponse.json({ ok: true, execution });
 }

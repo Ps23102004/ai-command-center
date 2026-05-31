@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { ObsidianInfo } from "@/lib/types";
 import { relativeTime } from "@/lib/formatters";
 
@@ -21,6 +22,10 @@ export default function MemoryPage() {
       <div className="page-head">
         <h2>Memory</h2>
         <p>The Obsidian vault is the PulseOS hippocampus — decisions, ADRs, and learned fixes. Scanned live (symlink-safe, bounded).</p>
+        <div className="node-links">
+          <Link href="/#memory" className="btn btn-ghost btn-sm">← Memory node</Link>
+          <Link href="/agents#obsidian" className="btn btn-ghost btn-sm">← Obsidian agent</Link>
+        </div>
       </div>
 
       <section className="card panel" aria-label="Vault status">

@@ -68,6 +68,37 @@ export function Cockpit() {
     return () => clearInterval(id);
   }, [loadAll]);
 
+  // Deep-link support: `/#coder` opens the Coder inspector. Other routes link
+  // back to a node this way (e.g. /code → "back to Coder node"). Selecting a
+  // lobe writes the hash so the URL is shareable; closing clears it.
+  useEffect(() => {
+    const applyHash = () => {
+      const id = window.location.hash.replace(/^#/, "");
+      setSelectedId(id && lobeById(id) ? id : null);
+    };
+    applyHash();
+    window.addEventListener("hashchange", applyHash);
+    window.addEventListener("popstate", applyHash);
+    return () => {
+      window.removeEventListener("hashchange", applyHash);
+      window.removeEventListener("popstate", applyHash);
+    };
+  }, []);
+
+  const selectNode = useCallback((id: string) => {
+    setSelectedId(id);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", id ? `#${id}` : window.location.pathname);
+    }
+  }, []);
+
+  const closeNode = useCallback(() => {
+    setSelectedId(null);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
+
   useEffect(() => {
     const es = new EventSource("/api/events");
     es.addEventListener("tick", (e) => {
@@ -131,9 +162,9 @@ export function Cockpit() {
             liveness={liveness}
             installedModels={installedModels}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={selectNode}
           />
-          <PipelineStrip activeId="coder" />
+          <PipelineStrip activeId="coder" onSelect={selectNode} />
         </div>
 
         <div className="cockpit-rail">
@@ -149,7 +180,7 @@ export function Cockpit() {
           lobe={selectedLobe}
           live={!!liveness[selectedLobe.id]}
           installedModels={installedModels}
-          onClose={() => setSelectedId(null)}
+          onClose={closeNode}
         />
       )}
     </div>
