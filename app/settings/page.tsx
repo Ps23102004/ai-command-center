@@ -19,19 +19,22 @@ const ROUTES: [string, string][] = [
 
 export default function SettingsPage() {
   const [endpoints, setEndpoints] = useState<{ k: string; v: string; live: boolean }[]>([]);
+  const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([
       fetch("/api/models").then((r) => r.json()),
       fetch("/api/openclaw").then((r) => r.json()),
       fetch("/api/obsidian").then((r) => r.json()),
-    ]).then(([m, o, v]: [OllamaInfo, OpenClawInfo, ObsidianInfo]) => {
-      setEndpoints([
-        { k: "Ollama runtime", v: m.endpoint, live: m.reachable },
-        { k: "OpenClaw gateway", v: o.endpoint, live: o.gatewayUp },
-        { k: "Obsidian vault", v: v.vaultPath, live: v.exists },
-      ]);
-    });
+    ])
+      .then(([m, o, v]: [OllamaInfo, OpenClawInfo, ObsidianInfo]) => {
+        setEndpoints([
+          { k: "Ollama runtime", v: m.endpoint, live: m.reachable },
+          { k: "OpenClaw gateway", v: o.endpoint, live: o.gatewayUp },
+          { k: "Obsidian vault", v: v.vaultPath, live: v.exists },
+        ]);
+      })
+      .catch(() => setErr("Could not reach the probe APIs. Is the dev server running?"));
   }, []);
 
   return (
@@ -40,6 +43,7 @@ export default function SettingsPage() {
         <h2>Settings</h2>
         <p>Read-only. These are the endpoints PulseOS resolved at runtime (overridable via <code>OLLAMA_HOST</code>, <code>OPENCLAW_PORT</code>, <code>OBSIDIAN_VAULT_PATH</code>). No secrets are shown or stored.</p>
       </div>
+      {err && <div className="error-banner">⚠ {err}</div>}
 
       <section className="card panel" aria-label="Resolved endpoints">
         <div className="panel-head"><span className="panel-title">Resolved endpoints</span></div>

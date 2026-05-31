@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { appendItem, readQueue, setStatus } from "@/lib/queue";
+import { appendItem, readQueue, setStatus, sweepForbidden } from "@/lib/queue";
 import type { StagedStatus } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -50,12 +50,29 @@ export async function PATCH(req: Request) {
       { status: 400 },
     );
   }
+  // Sweep the whole PATCH body too — a status change must never smuggle an
+  // exec-shaped key (e.g. { id, status, command }), even though nothing runs it.
+  const forbidden = sweepForbidden(body);
+  if (forbidden) {
+    return NextResponse.json(
+      { ok: false, error: `Rejected: payload contains forbidden key "${forbidden}".` },
+      { status: 400 },
+    );
+  }
   const b = body as { id?: unknown; status?: unknown };
   const id = typeof b.id === "string" ? b.id : "";
   const status = typeof b.status === "string" ? (b.status as StagedStatus) : "staged";
   if (!id) {
     return NextResponse.json(
       { ok: false, error: "An item id is required." },
+      { status: 400 },
+    );
+  }
+  // Validate the status at the boundary so a bad value is rejected before any
+  // filesystem read/write (setStatus enforces the same invariant defensively).
+  if (status !== "approved" && status !== "rejected") {
+    return NextResponse.json(
+      { ok: false, error: "Status must be 'approved' or 'rejected'." },
       { status: 400 },
     );
   }

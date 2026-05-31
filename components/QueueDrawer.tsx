@@ -22,9 +22,10 @@ export function QueueDrawer() {
   const [err, setErr] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  // stage form
+  // stage form — seed child to a valid option so the <select> is controlled
+  // from the first render (no controlled/uncontrolled warning, no flash).
   const [roleId, setRoleId] = useState(LOBES[1].id); // default: coder
-  const [childKey, setChildKey] = useState("");
+  const [childKey, setChildKey] = useState(() => slug(LOBES[1].children[0]?.label ?? ""));
   const [verb, setVerb] = useState("");
   const [title, setTitle] = useState("");
 

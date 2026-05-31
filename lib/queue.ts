@@ -11,9 +11,11 @@ import path from "path";
 import { promises as fs } from "fs";
 import type { StagedItem, StagedStatus } from "@/lib/types";
 
-// Keys that would imply execution, dispatch, or secret handling. If any of
-// these appear anywhere in the payload (nested objects/arrays included), the
-// instruction is rejected before it is ever written.
+// Key NAMES that would imply execution, dispatch, or secret handling. If any
+// of these appears as a key anywhere in the payload (nested objects/arrays
+// included), the instruction is rejected before it is ever written. Note this
+// sweeps key names, not free-text values — and it doesn't need to, because
+// nothing downstream ever executes a staged item (see module header).
 const FORBIDDEN_KEYS = [
   "command",
   "cmd",
@@ -32,7 +34,8 @@ const FORBIDDEN_KEYS = [
 ];
 
 const VERB_RE = /^[a-z]+\.[a-z0-9-]+\.[a-z]+$/; // <role>.<child>.<verb>
-const MAX_TITLE = 4000;
+const MAX_TITLE = 1000;
+const MAX_BODY = 4000; // total serialized request body cap (chars)
 
 const QUEUE_DIR = path.join(process.cwd(), ".pulseos");
 const QUEUE_FILE = path.join(QUEUE_DIR, "staged-instructions.jsonl");
@@ -46,6 +49,17 @@ const SENSITIVE_CHILDREN = new Set([
   "human",
 ]);
 
+// A key is forbidden if, once lowercased and stripped of separators, it equals
+// a forbidden token or a close variant (plural, or *text / *string / *line
+// suffixes). This catches `command`, `commands`, `commandText`, `cmd` … while
+// avoiding false positives like `runtime` (≠ run/runs/runtext).
+function isForbiddenKey(key: string): boolean {
+  const k = key.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return FORBIDDEN_KEYS.some(
+    (t) => k === t || k === `${t}s` || k === `${t}text` || k === `${t}string` || k === `${t}line`,
+  );
+}
+
 /** Walk every key (nested) and return the first forbidden key, or null. */
 export function sweepForbidden(value: unknown): string | null {
   if (Array.isArray(value)) {
@@ -57,7 +71,7 @@ export function sweepForbidden(value: unknown): string | null {
   }
   if (value && typeof value === "object") {
     for (const [key, v] of Object.entries(value as Record<string, unknown>)) {
-      if (FORBIDDEN_KEYS.includes(key.toLowerCase())) return key;
+      if (isForbiddenKey(key)) return key;
       const hit = sweepForbidden(v);
       if (hit) return hit;
     }
@@ -70,18 +84,27 @@ export function deriveSensitive(role: string, child: string): boolean {
   return SENSITIVE_CHILDREN.has(role) || SENSITIVE_CHILDREN.has(child);
 }
 
-/** Honest handoff label: what WOULD happen, by whom — staged only. */
+// Honest handoff label: what WOULD happen, by whom — staged only. Matched by
+// substring so UI-generated child ids (e.g. "qwen3-coder-30b", "claude-code",
+// "deepseek-r1-32b") resolve to the right specific label, not the generic one.
+const HANDOFFS: { match: string; label: string }[] = [
+  { match: "qwen", label: "Queued to qwen3-coder:30b · staged only — execution bridge not enabled" },
+  { match: "claude", label: "Staged for Claude Code — manual execution required" },
+  { match: "codex", label: "Staged for Codex review — run manually in terminal" },
+  { match: "deepseek", label: "Queued to a local DeepSeek model · staged only — no auto-run" },
+  { match: "qwq", label: "Queued to qwq:32b · staged only — no auto-run" },
+  { match: "gemma", label: "Queued to a local Gemma model · staged only — no auto-run" },
+  { match: "nomic", label: "Staged for nomic-embed-text embedding — manual run required" },
+  { match: "obsidian", label: "Staged for Obsidian memory write — manual confirm required" },
+  { match: "gitnexus", label: "Staged for GitNexus analysis — run `npx gitnexus analyze`" },
+  { match: "openclaw", label: "Staged for OpenClaw gateway — dormant, manual only" },
+  { match: "ruflo", label: "Staged for RuFlo swarm — dormant, no execution bridge" },
+  { match: "octogent", label: "Staged for Octogent — dormant, no execution bridge" },
+  { match: "human", label: "Awaiting human action — staged only" },
+];
 function handoffLabel(child: string): string {
-  const known: Record<string, string> = {
-    qwen: "Queued to qwen3-coder:30b · staged only — execution bridge not enabled",
-    claude: "Staged for Claude Code — manual execution required",
-    codex: "Staged for Codex review — run manually in terminal",
-    deepseek: "Queued to deepseek-r1:32b · staged only — no auto-run",
-    obsidian: "Staged for Obsidian memory write — manual confirm required",
-    gitnexus: "Staged for GitNexus analysis — run `npx gitnexus analyze`",
-    human: "Awaiting human action — staged only",
-  };
-  return known[child] ?? "Staged only — KRONOS does not execute staged work";
+  const c = child.toLowerCase();
+  return HANDOFFS.find((h) => c.includes(h.match))?.label ?? "Staged only — KRONOS does not execute staged work";
 }
 
 // Monotonic id without Math.random (keeps things deterministic-ish and avoids
@@ -127,6 +150,10 @@ export type AppendResult =
 
 /** Validate and append ONE staged instruction. Never executes. */
 export async function appendItem(input: AppendInput): Promise<AppendResult> {
+  // Enforce a total body-size cap before doing any deeper work.
+  if (JSON.stringify(input ?? {}).length > MAX_BODY) {
+    return { ok: false, error: `Rejected: request body exceeds ${MAX_BODY} characters.` };
+  }
   const forbidden = sweepForbidden(input);
   if (forbidden) {
     return {

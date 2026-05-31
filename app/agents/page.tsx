@@ -12,6 +12,7 @@ export default function AgentsPage() {
   const [data, setData] = useState<DrawerData>({ ollama: null, gitnexus: null, openclaw: null, obsidian: null });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -25,6 +26,7 @@ export default function AgentsPage() {
         setAgents(a.agents ?? []);
         setData({ ollama: m, gitnexus: g, openclaw: o, obsidian: v });
       })
+      .catch(() => setErr("Could not load agent data. Is the dev server running?"))
       .finally(() => setLoading(false));
   }, []);
 
@@ -36,6 +38,7 @@ export default function AgentsPage() {
         <h2>Agents</h2>
         <p>Every tool in the PulseOS stack. Status is probed live where possible; simulated tools are tagged honestly. Click a card for details.</p>
       </div>
+      {err && <div className="error-banner">⚠ {err}</div>}
       <div className="agent-grid">
         {loading
           ? Array.from({ length: 8 }).map((_, i) => <div key={i} className="card agent-card skeleton" aria-hidden />)

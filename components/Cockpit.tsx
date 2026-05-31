@@ -84,25 +84,30 @@ export function Cockpit() {
     return () => es.close();
   }, []);
 
-  // Derive each lobe's live state from the real probes.
-  const liveness = useMemo<Record<string, boolean>>(() => {
-    const codexOnline = agents.find((a) => a.id === "codex")?.status === "online";
-    const ollamaUp = !!ollama?.reachable;
-    return {
-      planner: codexOnline || ollamaUp,
-      coder: ollamaUp,
-      critic: ollamaUp,
-      memory: !!obsidian?.exists,
-      summarizer: ollamaUp,
-      orchestrator: !!openclaw?.gatewayUp,
-      gate: true,
-    };
-  }, [agents, ollama, obsidian, openclaw]);
-
   const installedModels = useMemo(
     () => (ollama?.installed ?? []).map((m) => m.name),
     [ollama],
   );
+
+  // Derive each lobe's live state from the real probes — a lobe is only "live"
+  // when its own real child models are actually installed (not merely because
+  // Ollama is reachable). This keeps the brain honest.
+  const liveness = useMemo<Record<string, boolean>>(() => {
+    const codexOnline = agents.find((a) => a.id === "codex")?.status === "online";
+    const hasModel = (id: string) =>
+      LOBES.find((l) => l.id === id)?.children.some(
+        (c) => c.kind === "model" && c.match && installedModels.some((n) => n.includes(c.match!)),
+      ) ?? false;
+    return {
+      planner: codexOnline || hasModel("planner"),
+      coder: hasModel("coder"),
+      critic: hasModel("critic"),
+      memory: !!obsidian?.exists,
+      summarizer: hasModel("summarizer"),
+      orchestrator: !!openclaw?.gatewayUp,
+      gate: true,
+    };
+  }, [agents, obsidian, openclaw, installedModels]);
 
   const selectedLobe = selectedId ? lobeById(selectedId) : null;
   const liveLobes = LOBES.filter((l) => l.reality === "real" && liveness[l.id]).length;
